@@ -17,41 +17,57 @@
       background: white;
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
     }
-    /* Біометрична маска поверх вікна кадрування */
+    /*
+     * Біометрична маска поверх рамки кадрування (формат 35×45 мм).
+     * Усі елементи позиціонуються абсолютно у відсотках від висоти/ширини рамки,
+     * тому лінії стоять точно там, де їх очікує алгоритм кадрування.
+     * Значення top/height задаються зі скрипта з констант GUIDE.
+     */
     .biometric-overlay {
       position: absolute;
       inset: 0;
       pointer-events: none;
-      border: 1px dashed rgba(59, 130, 246, 0.8);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-around;
-      box-sizing: border-box;
-      padding: 6% 0;
+      display: none;
+    }
+    .bio-band {
+      position: absolute;
+      left: 0;
+      right: 0;
+      background: rgba(59, 130, 246, 0.12);
     }
     .bio-line {
-      width: 100%;
-      border-top: 1px dotted rgba(59, 130, 246, 0.6);
-      position: relative;
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 0;
+      border-top: 1px dashed rgba(59, 130, 246, 0.95);
+    }
+    .bio-line.eyes { border-top-color: rgba(16, 185, 129, 0.95); }
+    .bio-vline {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 0;
+      border-left: 1px dotted rgba(59, 130, 246, 0.6);
     }
     .bio-label {
       position: absolute;
-      right: 4px;
-      top: -14px;
+      right: 3px;
+      top: -13px;
       font-size: 9px;
-      color: #3b82f6;
-      background: rgba(255, 255, 255, 0.7);
-      padding: 0 2px;
+      line-height: 12px;
+      color: #1d4ed8;
+      background: rgba(255, 255, 255, 0.8);
+      padding: 0 3px;
       border-radius: 2px;
+      white-space: nowrap;
     }
+    .bio-line.eyes .bio-label { color: #047857; }
     .bio-oval {
-      width: 60%;
-      height: 70%;
-      border: 1.5px dashed rgba(59, 130, 246, 0.9);
-      border-radius: 50% 50% 46% 46%;
       position: absolute;
-      top: 15%;
+      border: 1.5px dashed rgba(59, 130, 246, 0.9);
+      border-radius: 50% 50% 46% 46% / 55% 55% 45% 45%;
     }
   </style>
 </head>
@@ -63,7 +79,8 @@
           📸 Друк фото на документи (А4)
         </h1>
         <p class="text-xs md:text-sm text-slate-500 mt-1">
-          Розумне кадрування без деформації обличчя • Фізичні розміри 1:1 • Друк 300 DPI
+          Кадрування за біометричними мітками • Фізичні розміри 1:1 • Друк 300 DPI •
+          Фото обробляється лише у вашому браузері й нікуди не надсилається
         </p>
       </div>
       <div id="pageBadge" class="hidden px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-semibold">
@@ -72,35 +89,56 @@
     </header>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      
+
       <!-- Ліва колонка -->
       <div class="lg:col-span-5 space-y-4">
-        
+
         <!-- Завантаження -->
         <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+          <label for="fileInput" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
             1. Завантажте оригінал фото
           </label>
           <input type="file" id="fileInput" accept="image/*" class="block w-full text-sm text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"/>
+          <p class="text-[11px] text-slate-400 mt-2">Найкраще — фото анфас на світлому однотонному фоні, з запасом простору над головою та навколо плечей.</p>
         </div>
 
         <!-- Вікно кадрування з біометричними мітками -->
         <div id="cropperWrapper" class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 hidden">
-          <div class="flex justify-between items-center mb-2">
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">2. Центрування обличчя</span>
-            <span class="text-xs text-blue-600 font-medium">Підженіть обличчя в овал</span>
+          <div class="flex justify-between items-center mb-2 gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">2. Положення обличчя</span>
+            <span class="text-[11px] text-blue-600 font-medium text-right">Маківка, очі й підборіддя — на свої лінії</span>
           </div>
-          <div class="relative max-h-80 overflow-hidden rounded-lg bg-slate-900 flex items-center justify-center">
-            <img id="cropperImage" class="max-w-full" />
-            <!-- Напрямні лінії поверх кадру -->
-            <div id="guideOverlay" class="biometric-overlay">
-              <div class="bio-line" style="top: 15%"><span class="bio-label">Маківка</span></div>
-              <div class="bio-line" style="top: 42%"><span class="bio-label">Лінія очей</span></div>
-              <div class="bio-line" style="top: 80%"><span class="bio-label">Підборіддя</span></div>
-              <div class="bio-oval"></div>
-            </div>
+          <div class="relative h-80 rounded-lg bg-slate-900">
+            <img id="cropperImage" class="block max-w-full" alt="" />
           </div>
-          <button id="applyCropBtn" class="mt-3 w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg text-sm transition">
+          <!-- Біометрична маска: переноситься скриптом усередину рамки кадрування -->
+          <div id="guideOverlay" class="biometric-overlay">
+            <div class="bio-band" id="crownBand"></div>
+            <div class="bio-band" id="chinBand"></div>
+            <div class="bio-vline"></div>
+            <div class="bio-oval" id="bioOval"></div>
+            <div class="bio-line" id="crownLine"><span class="bio-label">Маківка</span></div>
+            <div class="bio-line eyes" id="eyesLine"><span class="bio-label">Лінія очей</span></div>
+            <div class="bio-line" id="chinLine"><span class="bio-label">Підборіддя</span></div>
+          </div>
+
+          <div class="mt-3 grid grid-cols-[auto_1fr_auto] items-center gap-2 text-xs">
+            <label for="tiltInput" class="font-semibold text-slate-600">Нахил:</label>
+            <input type="range" id="tiltInput" min="-20" max="20" step="0.5" value="0" class="w-full" />
+            <span id="tiltValue" class="w-12 text-right tabular-nums text-slate-600">0°</span>
+          </div>
+          <div class="mt-2 flex flex-wrap gap-2 text-xs">
+            <button type="button" data-action="rotate-left" class="tool-btn px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200" title="Повернути на 90° проти годинникової">⟲ 90°</button>
+            <button type="button" data-action="rotate-right" class="tool-btn px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200" title="Повернути на 90° за годинниковою">⟳ 90°</button>
+            <button type="button" data-action="zoom-in" class="tool-btn px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200" title="Збільшити">＋</button>
+            <button type="button" data-action="zoom-out" class="tool-btn px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200" title="Зменшити">－</button>
+            <button type="button" data-action="reset" class="tool-btn px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200">Скинути</button>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-2">
+            Рамка відповідає фото 35×45 мм: голова від маківки до підборіддя — 34 мм (норма 32–36 мм, зони допуску підсвічено).
+            Нахилом вирівняйте очі по горизонталі. Інші формати кадруються автоматично з цієї позиції.
+          </p>
+          <button id="applyCropBtn" type="button" class="mt-3 w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg text-sm transition">
             ✓ Зафіксувати позицію обличчя
           </button>
         </div>
@@ -108,66 +146,51 @@
         <!-- Прев'ю індивідуальних форматів -->
         <div id="cropsPreviewBox" class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 hidden">
           <span class="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-2">
-            Попередній перегляд кадрування (без спотворень)
+            Попередній перегляд кадрування
           </span>
           <div id="cropsPreviewGrid" class="flex gap-3 overflow-x-auto pb-2">
             <!-- Прев'ю генеруються скриптом -->
           </div>
+          <p id="cropsWarnings" class="text-[11px] text-amber-700 mt-1 hidden"></p>
         </div>
 
         <!-- Розміри та кількість -->
         <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
           <div class="flex justify-between items-center mb-3">
             <span class="text-xs font-bold uppercase tracking-wider text-slate-500">3. Розміри та кількість фото</span>
-            <button id="addCustomSizeBtn" class="text-xs text-blue-600 hover:text-blue-800 font-semibold">
+            <button id="addCustomSizeBtn" type="button" class="text-xs text-blue-600 hover:text-blue-800 font-semibold">
               + Свій розмір
             </button>
           </div>
-          
+
+          <!-- Форма власного розміру -->
+          <div id="customSizeForm" class="hidden mb-3 p-2.5 bg-blue-50 rounded-lg text-xs">
+            <div class="flex flex-wrap items-end gap-2">
+              <label class="flex flex-col">Ширина, мм
+                <input type="number" id="customW" min="10" max="190" step="1" value="40" class="w-20 p-1 border rounded bg-white" />
+              </label>
+              <label class="flex flex-col">Висота, мм
+                <input type="number" id="customH" min="10" max="280" step="1" value="60" class="w-20 p-1 border rounded bg-white" />
+              </label>
+              <button type="button" id="customAddBtn" class="px-3 py-1.5 rounded bg-blue-600 text-white font-semibold">Додати</button>
+              <button type="button" id="customCancelBtn" class="px-3 py-1.5 rounded bg-white border">Скасувати</button>
+            </div>
+            <p id="customError" class="text-red-600 mt-1 hidden"></p>
+          </div>
+
           <div class="space-y-2.5" id="sizesList">
-            <!-- Стандартні формати -->
-            <div class="size-item flex items-center justify-between p-2.5 bg-slate-50 rounded-lg">
-              <div>
-                <span class="font-semibold text-sm">35 × 45 мм</span>
-                <span class="text-xs text-slate-500 block">Паспорт, ID-картка, закордонний</span>
-              </div>
-              <input type="number" min="0" value="4" data-w="35" data-h="45" class="size-count w-16 p-1 border rounded text-center text-sm font-bold bg-white" />
-            </div>
-
-            <div class="size-item flex items-center justify-between p-2.5 bg-slate-50 rounded-lg">
-              <div>
-                <span class="font-semibold text-sm">30 × 40 мм</span>
-                <span class="text-xs text-slate-500 block">Посвідчення, студентський</span>
-              </div>
-              <input type="number" min="0" value="2" data-w="30" data-h="40" class="size-count w-16 p-1 border rounded text-center text-sm font-bold bg-white" />
-            </div>
-
-            <div class="size-item flex items-center justify-between p-2.5 bg-slate-50 rounded-lg">
-              <div>
-                <span class="font-semibold text-sm">90 × 120 мм</span>
-                <span class="text-xs text-slate-500 block">Особова справа 3:4</span>
-              </div>
-              <input type="number" min="0" value="0" data-w="90" data-h="120" class="size-count w-16 p-1 border rounded text-center text-sm font-bold bg-white" />
-            </div>
-
-            <div class="size-item flex items-center justify-between p-2.5 bg-slate-50 rounded-lg">
-              <div>
-                <span class="font-semibold text-sm">50 × 50 мм</span>
-                <span class="text-xs text-slate-500 block">Віза США / Green Card</span>
-              </div>
-              <input type="number" min="0" value="0" data-w="50" data-h="50" class="size-count w-16 p-1 border rounded text-center text-sm font-bold bg-white" />
-            </div>
+            <!-- Формати генеруються скриптом із масиву FORMATS -->
           </div>
 
           <!-- Параметри розміщення -->
           <div class="mt-4 pt-3 border-t border-slate-200 grid grid-cols-2 gap-3 text-xs">
             <div>
-              <label class="block font-semibold text-slate-600 mb-1">Відступ між фото (мм):</label>
-              <input type="number" id="gapInput" min="0" max="5" step="0.5" value="1.0" class="w-full p-1.5 border rounded" />
+              <label for="gapInput" class="block font-semibold text-slate-600 mb-1">Відступ між фото (мм):</label>
+              <input type="number" id="gapInput" min="0" max="10" step="0.5" value="1" class="w-full p-1.5 border rounded" />
             </div>
             <div>
-              <label class="block font-semibold text-slate-600 mb-1">Поля аркуша (мм):</label>
-              <input type="number" id="marginInput" min="4" max="20" step="1" value="8" class="w-full p-1.5 border rounded" />
+              <label for="marginInput" class="block font-semibold text-slate-600 mb-1">Поля аркуша (мм):</label>
+              <input type="number" id="marginInput" min="3" max="20" step="1" value="8" class="w-full p-1.5 border rounded" />
             </div>
             <div class="col-span-2 flex items-center gap-2 mt-1">
               <input type="checkbox" id="cutMarksCheck" checked class="rounded text-blue-600" />
@@ -175,369 +198,654 @@
             </div>
           </div>
 
+          <p id="layoutWarning" class="hidden mt-3 text-xs text-red-600"></p>
+
           <!-- Кнопка PDF -->
-          <button id="generatePdfBtn" class="mt-4 w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm">
+          <button id="generatePdfBtn" type="button" class="mt-4 w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm">
             <span>📄 Завантажити готовий макет PDF (А4)</span>
           </button>
+          <p class="text-[11px] text-slate-400 mt-2">Друкуйте у масштабі 100% («Фактичний розмір»), без «Припасувати до сторінки», інакше розміри фото зміняться.</p>
+          <p id="statusMsg" class="hidden mt-2 text-xs"></p>
         </div>
       </div>
 
       <!-- Права колонка: Інтерактивний аркуш А4 -->
       <div class="lg:col-span-7 flex flex-col items-center">
-        <div class="w-full flex justify-between items-center mb-2 px-1">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Попередній перегляд макета А4</span>
+        <div class="w-full max-w-[500px] flex justify-between items-center mb-2 px-1 gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Макет А4</span>
+          <div id="pageNav" class="hidden flex items-center gap-1 text-xs">
+            <button type="button" id="prevPageBtn" class="px-2 py-0.5 rounded bg-white border hover:bg-slate-50" aria-label="Попередня сторінка">‹</button>
+            <span id="pageLabel" class="tabular-nums">1 / 1</span>
+            <button type="button" id="nextPageBtn" class="px-2 py-0.5 rounded bg-white border hover:bg-slate-50" aria-label="Наступна сторінка">›</button>
+          </div>
           <span id="placedStats" class="text-xs text-slate-500 font-semibold">0 фото</span>
         </div>
         <div class="w-full max-w-[500px] a4-container border border-slate-300 rounded overflow-hidden">
           <canvas id="previewCanvas" class="w-full h-full block"></canvas>
         </div>
       </div>
-      
+
     </div>
   </div>
 
   <script>
+    'use strict';
+
+    // ---------------------------------------------------------------------------
+    // Константи
+    // ---------------------------------------------------------------------------
+
+    const A4_W = 210;
+    const A4_H = 297;
+    const PRINT_DPI = 300;
+    const PX_PER_MM = PRINT_DPI / 25.4;
+    const MIN_OK_DPI = 200; // нижче — попереджаємо про недостатню роздільну здатність
+
+    /*
+     * Біометрична розмітка для еталонного кадру 35×45 мм (вимоги до фото на
+     * паспорт/ID-картку України та ICAO): висота голови від маківки до підборіддя
+     * 32–36 мм (70–80 % кадру), маківка — приблизно 3–5 мм від верхнього краю,
+     * очі — приблизно посередині між маківкою та підборіддям.
+     * Значення в міліметрах відносно кадру 35×45.
+     */
+    const GUIDE = {
+      frameW: 35,
+      frameH: 45,
+      crown: 4,              // маківка
+      chin: 38,              // підборіддя → голова 34 мм
+      eyes: 21,              // лінія очей
+      crownBand: [3, 5],     // допуск маківки
+      chinBand: [36, 40],    // допуск підборіддя (голова 32–36 мм)
+      ovalWidth: 24          // орієнтовна ширина овалу обличчя
+    };
+    const GUIDE_HEAD = GUIDE.chin - GUIDE.crown;
+
+    /*
+     * Формати. head — висота голови (маківка–підборіддя), top — відстань від
+     * верхнього краю кадру до маківки, мм. Для кожного формату кадр будується
+     * окремо з позиції обличчя, зафіксованої на еталонному кадрі 35×45.
+     */
+    const FORMATS = [
+      { w: 35, h: 45, head: 34, top: 4, count: 4, label: 'Паспорт, ID-картка, закордонний' },
+      { w: 30, h: 40, head: 30, top: 3.5, count: 2, label: 'Посвідчення, студентський' },
+      { w: 90, h: 120, head: 60, top: 12, count: 0, label: 'Особова справа 3:4' },
+      // США: голова 25–35 мм, очі на висоті 28–35 мм від нижнього краю.
+      { w: 50, h: 50, head: 30, top: 4.5, count: 0, label: 'Віза США / Green Card' }
+    ];
+
+    /** Пропорції для власних розмірів — як у 35×45. */
+    function customSpec(w, h) {
+      return { w, h, head: h * (34 / 45), top: h * (4 / 45) };
+    }
+
+    // ---------------------------------------------------------------------------
+    // Стан
+    // ---------------------------------------------------------------------------
+
     let cropper = null;
-    let sourceImage = null; // Оригінал фото
-    let faceCropData = null; // Координати голови на оригіналі
-    const sizeCanvasesCache = new Map(); // Кешовані кадри для кожного розміру
+    let sourceImage = null;      // оригінал фото (HTMLImageElement)
+    let sourceCanvas = null;     // оригінал з урахуванням повороту — система координат cropper.getData()
+    let faceCropData = null;     // рамка 35×45 на sourceCanvas
+    let currentPage = 0;
+    let objectUrl = null;
+    const cropCache = new Map(); // ключ "WxH" → { canvas, padded, dpi }
 
-    const fileInput = document.getElementById('fileInput');
-    const cropperWrapper = document.getElementById('cropperWrapper');
-    const cropperImage = document.getElementById('cropperImage');
-    const guideOverlay = document.getElementById('guideOverlay');
-    const applyCropBtn = document.getElementById('applyCropBtn');
-    const previewCanvas = document.getElementById('previewCanvas');
-    const generatePdfBtn = document.getElementById('generatePdfBtn');
-    const gapInput = document.getElementById('gapInput');
-    const marginInput = document.getElementById('marginInput');
-    const cutMarksCheck = document.getElementById('cutMarksCheck');
-    const placedStats = document.getElementById('placedStats');
-    const cropsPreviewBox = document.getElementById('cropsPreviewBox');
-    const cropsPreviewGrid = document.getElementById('cropsPreviewGrid');
-    const addCustomSizeBtn = document.getElementById('addCustomSizeBtn');
-    const sizesList = document.getElementById('sizesList');
+    const $ = (id) => document.getElementById(id);
+    const fileInput = $('fileInput');
+    const cropperWrapper = $('cropperWrapper');
+    const cropperImage = $('cropperImage');
+    const guideOverlay = $('guideOverlay');
+    const applyCropBtn = $('applyCropBtn');
+    const previewCanvas = $('previewCanvas');
+    const generatePdfBtn = $('generatePdfBtn');
+    const gapInput = $('gapInput');
+    const marginInput = $('marginInput');
+    const cutMarksCheck = $('cutMarksCheck');
+    const placedStats = $('placedStats');
+    const cropsPreviewBox = $('cropsPreviewBox');
+    const cropsPreviewGrid = $('cropsPreviewGrid');
+    const cropsWarnings = $('cropsWarnings');
+    const sizesList = $('sizesList');
+    const tiltInput = $('tiltInput');
+    const tiltValue = $('tiltValue');
 
+    // ---------------------------------------------------------------------------
+    // Біометрична маска
+    // ---------------------------------------------------------------------------
+
+    function pctY(mm) { return (mm / GUIDE.frameH * 100) + '%'; }
+    function pctX(mm) { return (mm / GUIDE.frameW * 100) + '%'; }
+
+    function layoutGuide() {
+      $('crownLine').style.top = pctY(GUIDE.crown);
+      $('eyesLine').style.top = pctY(GUIDE.eyes);
+      $('chinLine').style.top = pctY(GUIDE.chin);
+
+      $('crownBand').style.top = pctY(GUIDE.crownBand[0]);
+      $('crownBand').style.height = pctY(GUIDE.crownBand[1] - GUIDE.crownBand[0]);
+      $('chinBand').style.top = pctY(GUIDE.chinBand[0]);
+      $('chinBand').style.height = pctY(GUIDE.chinBand[1] - GUIDE.chinBand[0]);
+
+      const oval = $('bioOval');
+      oval.style.top = pctY(GUIDE.crown);
+      oval.style.height = pctY(GUIDE_HEAD);
+      oval.style.width = pctX(GUIDE.ovalWidth);
+      oval.style.left = pctX((GUIDE.frameW - GUIDE.ovalWidth) / 2);
+    }
+    layoutGuide();
+
+    // ---------------------------------------------------------------------------
+    // Формати: побудова списку
+    // ---------------------------------------------------------------------------
+
+    function addSizeRow(spec, { custom = false } = {}) {
+      const item = document.createElement('div');
+      item.className = 'size-item flex items-center justify-between p-2.5 bg-slate-50 rounded-lg';
+
+      const info = document.createElement('div');
+      const title = document.createElement('span');
+      title.className = 'font-semibold text-sm';
+      title.textContent = `${spec.w} × ${spec.h} мм`;
+      const sub = document.createElement('span');
+      sub.className = 'text-xs text-slate-500 block';
+      sub.textContent = spec.label || 'Власний розмір';
+      info.append(title, sub);
+
+      const right = document.createElement('div');
+      right.className = 'flex items-center gap-2';
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.min = '0';
+      input.max = '100';
+      input.step = '1';
+      input.value = String(spec.count ?? 2);
+      input.className = 'size-count w-16 p-1 border rounded text-center text-sm font-bold bg-white';
+      input.setAttribute('aria-label', `Кількість фото ${spec.w}×${spec.h} мм`);
+      input._spec = spec;
+      input.addEventListener('input', updateLayout);
+      right.appendChild(input);
+
+      if (custom) {
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'text-red-500 hover:text-red-700 text-xs font-bold px-1';
+        del.textContent = '✕';
+        del.setAttribute('aria-label', 'Видалити розмір');
+        del.addEventListener('click', () => {
+          item.remove();
+          if (faceCropData) renderCropPreviews();
+          updateLayout();
+        });
+        right.appendChild(del);
+      }
+
+      item.append(info, right);
+      sizesList.appendChild(item);
+    }
+
+    FORMATS.forEach(f => addSizeRow(f));
+
+    function getSpecs() {
+      return Array.from(document.querySelectorAll('.size-count')).map(inp => {
+        let count = parseInt(inp.value, 10);
+        if (!Number.isFinite(count) || count < 0) count = 0;
+        if (count > 100) count = 100;
+        return { spec: inp._spec, count };
+      });
+    }
+
+    // Власний розмір
+    $('addCustomSizeBtn').addEventListener('click', () => {
+      $('customSizeForm').classList.remove('hidden');
+      $('customW').focus();
+    });
+    $('customCancelBtn').addEventListener('click', () => {
+      $('customSizeForm').classList.add('hidden');
+      $('customError').classList.add('hidden');
+    });
+    $('customAddBtn').addEventListener('click', () => {
+      const w = parseFloat($('customW').value);
+      const h = parseFloat($('customH').value);
+      const err = $('customError');
+      const margin = getMargin();
+      const maxW = A4_W - 2 * margin;
+      const maxH = A4_H - 2 * margin;
+      if (!Number.isFinite(w) || !Number.isFinite(h) || w < 10 || h < 10) {
+        err.textContent = 'Ширина й висота мають бути числами від 10 мм.';
+      } else if (w > maxW || h > maxH) {
+        err.textContent = `Не вміститься на А4 з полями ${margin} мм (макс. ${maxW} × ${maxH} мм).`;
+      } else if (getSpecs().some(s => s.spec.w === w && s.spec.h === h)) {
+        err.textContent = 'Такий розмір уже є у списку.';
+      } else {
+        err.classList.add('hidden');
+        $('customSizeForm').classList.add('hidden');
+        addSizeRow({ ...customSpec(w, h), count: 2 }, { custom: true });
+        if (faceCropData) renderCropPreviews();
+        updateLayout();
+        return;
+      }
+      err.classList.remove('hidden');
+    });
+
+    // ---------------------------------------------------------------------------
     // 1. Завантаження файлу
+    // ---------------------------------------------------------------------------
+
+    function resetFace() {
+      faceCropData = null;
+      sourceCanvas = null;
+      cropCache.clear();
+      cropsPreviewGrid.textContent = '';
+      cropsPreviewBox.classList.add('hidden');
+      updateLayout();
+    }
+
     fileInput.addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showStatus('Оберіть файл зображення (JPEG, PNG, WebP…).', 'error');
+        return;
+      }
 
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        sourceImage = new Image();
-        sourceImage.onload = () => {
-          cropperImage.src = event.target.result;
-          cropperWrapper.classList.remove('hidden');
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      objectUrl = URL.createObjectURL(file);
 
-          if (cropper) cropper.destroy();
-          // Базове співвідношення 35:45 (найпоширеніший стандарт)
-          cropper = new Cropper(cropperImage, {
-            aspectRatio: 35 / 45,
-            viewMode: 1,
-            autoCropArea: 0.8,
-            cropend: () => applyGuidePosition(),
-            ready: () => {
-              applyGuidePosition();
-              document.querySelector('.cropper-crop-box').appendChild(guideOverlay);
-              guideOverlay.style.display = 'flex';
-            }
-          });
-        };
-        sourceImage.src = event.target.result;
+      const img = new Image();
+      img.onload = () => {
+        sourceImage = img;
+        resetFace();
+        showStatus('', null);
+
+        if (cropper) cropper.destroy();
+        cropperImage.src = objectUrl;
+        cropperWrapper.classList.remove('hidden');
+        tiltInput.value = '0';
+        tiltValue.textContent = '0°';
+
+        cropper = new Cropper(cropperImage, {
+          aspectRatio: GUIDE.frameW / GUIDE.frameH,
+          viewMode: 0,             // дозволяє рамці виходити за межі фото (поле доповнюється білим)
+          dragMode: 'move',
+          autoCropArea: 0.6,
+          // Сучасні браузери самі застосовують EXIF-орієнтацію до <img> та canvas.
+          // Якщо Cropper теж її застосує, фото повернеться двічі.
+          checkOrientation: false,
+          ready() {
+            cropperWrapper.querySelector('.cropper-crop-box').appendChild(guideOverlay);
+            guideOverlay.style.display = 'block';
+          }
+        });
       };
-      reader.readAsDataURL(file);
+      img.onerror = () => showStatus('Не вдалося відкрити зображення.', 'error');
+      img.src = objectUrl;
     });
 
-    function applyGuidePosition() {
-      // Напрямні прив'язані всередині cropper-crop-box через CSS
+    // Інструменти: нахил, поворот, масштаб
+    tiltInput.addEventListener('input', () => {
+      if (!cropper) return;
+      const base = Math.round((cropper.getData().rotate || 0) / 90) * 90;
+      const tilt = parseFloat(tiltInput.value) || 0;
+      cropper.rotateTo(base + tilt);
+      tiltValue.textContent = `${tilt > 0 ? '+' : ''}${tilt}°`;
+    });
+
+    document.querySelectorAll('.tool-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!cropper) return;
+        switch (btn.dataset.action) {
+          case 'rotate-left': cropper.rotate(-90); break;
+          case 'rotate-right': cropper.rotate(90); break;
+          case 'zoom-in': cropper.zoom(0.1); break;
+          case 'zoom-out': cropper.zoom(-0.1); break;
+          case 'reset':
+            cropper.reset();
+            tiltInput.value = '0';
+            tiltValue.textContent = '0°';
+            break;
+        }
+      });
+    });
+
+    // ---------------------------------------------------------------------------
+    // 2. Фіксація кадрування
+    // ---------------------------------------------------------------------------
+
+    /**
+     * Повертає оригінал, повернутий на кут rotate, — та сама система координат,
+     * у якій Cropper.js віддає getData() (обмежувальний прямокутник поверненого
+     * зображення в натуральних пікселях).
+     */
+    function buildRotatedSource(img, degrees) {
+      const nw = img.naturalWidth;
+      const nh = img.naturalHeight;
+      const deg = ((degrees % 360) + 360) % 360;
+      if (deg === 0) return img;
+
+      const rad = deg * Math.PI / 180;
+      const sin = Math.abs(Math.sin(rad));
+      const cos = Math.abs(Math.cos(rad));
+      const w = Math.round(nw * cos + nh * sin);
+      const h = Math.round(nw * sin + nh * cos);
+
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.translate(w / 2, h / 2);
+      ctx.rotate(rad);
+      ctx.drawImage(img, -nw / 2, -nh / 2, nw, nh);
+      return c;
     }
 
-    // 2. Фіксація кадрування
     applyCropBtn.addEventListener('click', () => {
-      if (!cropper) return;
-      // Отримуємо координати зони обличчя на вихідному повнорозмірному зображенні
-      faceCropData = cropper.getData(true);
-      generateSizeVariants();
+      if (!cropper || !sourceImage) return;
+      const data = cropper.getData(); // без округлення — точніше для дрібних форматів
+      sourceCanvas = buildRotatedSource(sourceImage, data.rotate || 0);
+      faceCropData = { x: data.x, y: data.y, width: data.width, height: data.height };
+      cropCache.clear();
+      renderCropPreviews();
       updateLayout();
+      showStatus('Позицію обличчя зафіксовано.', 'ok');
     });
 
-    // 3. РОЗУМНЕ КАДРУВАННЯ: генерація неспотвореного кадру під будь-який W x H
-    function getSmartCroppedCanvas(w_mm, h_mm) {
-      const key = `${w_mm}x${h_mm}`;
-      if (sizeCanvasesCache.has(key)) {
-        return sizeCanvasesCache.get(key);
-      }
-      if (!sourceImage || !faceCropData) return null;
+    // ---------------------------------------------------------------------------
+    // 3. Кадрування під конкретний формат
+    // ---------------------------------------------------------------------------
 
-      const targetRatio = w_mm / h_mm;
-      const faceCenterX = faceCropData.x + faceCropData.width / 2;
-      const faceCenterY = faceCropData.y + faceCropData.height / 2;
+    function sourceSize(src) {
+      return {
+        w: src.naturalWidth || src.width,
+        h: src.naturalHeight || src.height
+      };
+    }
 
-      let cropW, cropH;
+    /**
+     * Будує кадр для формату spec (мм) з позиції обличчя на еталонній рамці 35×45.
+     * Голова масштабується до spec.head мм, маківка ставиться на spec.top мм від верху,
+     * обличчя центрується по горизонталі. Масштаб однаковий по обох осях — без спотворень.
+     * Якщо кадр виходить за межі фото, відсутня частина заповнюється білим.
+     */
+    function getCroppedCanvas(spec) {
+      const key = `${spec.w}x${spec.h}`;
+      if (cropCache.has(key)) return cropCache.get(key);
+      if (!sourceCanvas || !faceCropData) return null;
 
-      // Масштабуємо рамку так, щоб висота обличчя залишалася стабільною,
-      // а ширина плавно адаптувалася під співвідношення сторін
-      cropH = faceCropData.height;
-      cropW = cropH * targetRatio;
+      const f = faceCropData;
+      const srcPerMm = f.height / GUIDE.frameH;               // пікселів оригіналу на 1 мм еталонного кадру
+      const crownY = f.y + GUIDE.crown * srcPerMm;
+      const headPx = GUIDE_HEAD * srcPerMm;
+      const centerX = f.x + f.width / 2;
 
-      // Якщо потрібна ширина більша за вихідну картинку — пропорційно зменшуємо обидва
-      if (cropW > sourceImage.naturalWidth) {
-        cropW = sourceImage.naturalWidth;
-        cropH = cropW / targetRatio;
-      }
-      if (cropH > sourceImage.naturalHeight) {
-        cropH = sourceImage.naturalHeight;
-        cropW = cropH * targetRatio;
-      }
+      const scale = headPx / spec.head;                       // пікселів оригіналу на 1 мм цільового кадру
+      const cropW = spec.w * scale;
+      const cropH = spec.h * scale;
+      const cropX = centerX - cropW / 2;
+      const cropY = crownY - spec.top * scale;
 
-      // Центруємо нову рамку навколо виділеного центру обличчя
-      let cropX = faceCenterX - cropW / 2;
-      let cropY = faceCropData.y; // Зберігаємо позицію верхньої межі маківки
-
-      // Запобігаємо виходу за межі фотографії
-      if (cropX < 0) cropX = 0;
-      if (cropX + cropW > sourceImage.naturalWidth) cropX = sourceImage.naturalWidth - cropW;
-      if (cropY < 0) cropY = 0;
-      if (cropY + cropH > sourceImage.naturalHeight) cropY = sourceImage.naturalHeight - cropH;
-
-      // Створюємо Canvas для друку у 300 DPI (1 мм ≈ 11.811 пікселів)
-      const dpiScale = 300 / 25.4;
-      const targetPxW = Math.round(w_mm * dpiScale);
-      const targetPxH = Math.round(h_mm * dpiScale);
-
+      const outW = Math.round(spec.w * PX_PER_MM);
+      const outH = Math.round(spec.h * PX_PER_MM);
       const canvas = document.createElement('canvas');
-      canvas.width = targetPxW;
-      canvas.height = targetPxH;
+      canvas.width = outW;
+      canvas.height = outH;
       const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, outW, outH);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
 
-      // Малюємо фрагмент з нульовим спотворенням (exact aspect ratio)
-      ctx.drawImage(sourceImage, cropX, cropY, cropW, cropH, 0, 0, targetPxW, targetPxH);
+      // Перетин кадру з межами фото — малюємо лише його, решта лишається білою.
+      const src = sourceSize(sourceCanvas);
+      const sx0 = Math.max(0, cropX);
+      const sy0 = Math.max(0, cropY);
+      const sx1 = Math.min(src.w, cropX + cropW);
+      const sy1 = Math.min(src.h, cropY + cropH);
+      const k = outW / cropW;
+      if (sx1 > sx0 && sy1 > sy0) {
+        ctx.drawImage(
+          sourceCanvas,
+          sx0, sy0, sx1 - sx0, sy1 - sy0,
+          (sx0 - cropX) * k, (sy0 - cropY) * k, (sx1 - sx0) * k, (sy1 - sy0) * k
+        );
+      }
 
-      sizeCanvasesCache.set(key, canvas);
-      return canvas;
+      const eps = 0.5;
+      const padded = cropX < -eps || cropY < -eps || cropX + cropW > src.w + eps || cropY + cropH > src.h + eps;
+      const dpi = (cropW / spec.w) * 25.4;
+
+      const result = { canvas, padded, dpi };
+      cropCache.set(key, result);
+      return result;
     }
 
-    // Оновлення міні-прев'ю для користувача
-    function generateSizeVariants() {
-      sizeCanvasesCache.clear();
-      cropsPreviewGrid.innerHTML = '';
+    function renderCropPreviews() {
+      cropsPreviewGrid.textContent = '';
       cropsPreviewBox.classList.remove('hidden');
+      const warnings = [];
 
-      const uniqueSizes = new Set();
-      document.querySelectorAll('.size-count').forEach(inp => {
-        uniqueSizes.add(`${inp.dataset.w}x${inp.dataset.h}`);
-      });
-
-      uniqueSizes.forEach(sizeStr => {
-        const [w, h] = sizeStr.split('x').map(Number);
-        const cvs = getSmartCroppedCanvas(w, h);
-        if (!cvs) return;
+      getSpecs().forEach(({ spec }) => {
+        const res = getCroppedCanvas(spec);
+        if (!res) return;
 
         const wrapper = document.createElement('div');
         wrapper.className = 'flex flex-col items-center flex-shrink-0';
-        
+
         const previewImg = document.createElement('img');
-        previewImg.src = cvs.toDataURL('image/jpeg', 0.85);
-        previewImg.className = 'h-24 border rounded shadow-sm object-contain bg-slate-50';
+        previewImg.src = res.canvas.toDataURL('image/jpeg', 0.85);
+        previewImg.alt = `Кадр ${spec.w}×${spec.h} мм`;
+        previewImg.className = 'h-24 border rounded shadow-sm bg-slate-50' +
+          (res.padded || res.dpi < MIN_OK_DPI ? ' ring-2 ring-amber-400' : '');
 
         const label = document.createElement('span');
         label.className = 'text-[11px] font-semibold text-slate-600 mt-1';
-        label.innerText = `${w}×${h} мм`;
+        label.textContent = `${spec.w}×${spec.h} мм`;
 
-        wrapper.appendChild(previewImg);
-        wrapper.appendChild(label);
+        wrapper.append(previewImg, label);
         cropsPreviewGrid.appendChild(wrapper);
+
+        const name = `${spec.w}×${spec.h}`;
+        if (res.padded) warnings.push(`${name}: фото не вистачає по краях — доповнено білим`);
+        if (res.dpi < MIN_OK_DPI) warnings.push(`${name}: низька роздільна здатність (≈${Math.round(res.dpi)} DPI)`);
       });
+
+      cropsWarnings.textContent = warnings.length ? '⚠ ' + warnings.join('; ') + '.' : '';
+      cropsWarnings.classList.toggle('hidden', warnings.length === 0);
     }
 
-    // Додавання власного розміру
-    addCustomSizeBtn.addEventListener('click', () => {
-      const w = prompt('Введіть ширину (мм):', '40');
-      if (!w || isNaN(w)) return;
-      const h = prompt('Введіть висоту (мм):', '60');
-      if (!h || isNaN(h)) return;
+    // ---------------------------------------------------------------------------
+    // 4. Компонування на А4 (полична розкладка)
+    // ---------------------------------------------------------------------------
 
-      const item = document.createElement('div');
-      item.className = 'size-item flex items-center justify-between p-2.5 bg-slate-50 rounded-lg';
-      item.innerHTML = `
-        <div>
-          <span class="font-semibold text-sm">${w} × ${h} мм</span>
-          <span class="text-xs text-slate-500 block">Власний розмір</span>
-        </div>
-        <div class="flex items-center gap-2">
-          <input type="number" min="0" value="2" data-w="${w}" data-h="${h}" class="size-count w-16 p-1 border rounded text-center text-sm font-bold bg-white" />
-          <button class="text-red-500 hover:text-red-700 text-xs font-bold" onclick="this.closest('.size-item').remove(); updateLayout();">✕</button>
-        </div>
-      `;
-      sizesList.appendChild(item);
-      item.querySelector('input').addEventListener('input', updateLayout);
-      if (faceCropData) generateSizeVariants();
-      updateLayout();
-    });
+    function readNumber(input, def, min, max) {
+      const v = parseFloat(input.value);
+      if (!Number.isFinite(v)) return def;       // 0 — допустиме значення, тому не «|| def»
+      return Math.min(max, Math.max(min, v));
+    }
+    function getGap() { return readNumber(gapInput, 1, 0, 10); }
+    function getMargin() { return readNumber(marginInput, 8, 3, 20); }
 
-    // 4. Алгоритм компонування на А4
     function calculateLayout() {
-      const A4_W = 210;
-      const A4_H = 297;
-      const gap = parseFloat(gapInput.value) || 1.0;
-      const margin = parseFloat(marginInput.value) || 8.0;
+      const gap = getGap();
+      const margin = getMargin();
+      const maxX = A4_W - margin;
+      const maxY = A4_H - margin;
 
-      let items = [];
-      document.querySelectorAll('.size-count').forEach(input => {
-        const count = parseInt(input.value) || 0;
-        const w = parseFloat(input.dataset.w);
-        const h = parseFloat(input.dataset.h);
-        for (let i = 0; i < count; i++) {
-          items.push({ w, h });
+      const items = [];
+      const skipped = new Set();
+      getSpecs().forEach(({ spec, count }) => {
+        if (spec.w > maxX - margin || spec.h > maxY - margin) {
+          if (count > 0) skipped.add(`${spec.w}×${spec.h}`);
+          return;
         }
+        for (let i = 0; i < count; i++) items.push(spec);
       });
 
-      // Сортування за висотою для компактної розкладки
-      items.sort((a, b) => b.h - a.h);
+      // Вищі кадри — першими; однакові розміри йдуть поруч.
+      items.sort((a, b) => (b.h - a.h) || (b.w - a.w));
 
       const pages = [];
-      let currentPlaced = [];
-      let currentX = margin;
-      let currentY = margin;
-      let shelfHeight = 0;
+      let placed = [];
+      let x = margin;
+      let y = margin;
+      let shelfH = 0;
 
-      for (const item of items) {
-        if (currentX + item.w > A4_W - margin) {
-          currentX = margin;
-          currentY += shelfHeight + gap;
-          shelfHeight = 0;
+      for (const spec of items) {
+        if (x + spec.w > maxX + 1e-6) {          // новий ряд
+          x = margin;
+          y += shelfH + gap;
+          shelfH = 0;
         }
-
-        // Перехід на нову сторінку
-        if (currentY + item.h > A4_H - margin) {
-          pages.push(currentPlaced);
-          currentPlaced = [];
-          currentX = margin;
-          currentY = margin;
-          shelfHeight = 0;
+        if (y + spec.h > maxY + 1e-6) {          // нова сторінка
+          if (placed.length) pages.push(placed);
+          placed = [];
+          x = margin;
+          y = margin;
+          shelfH = 0;
         }
-
-        currentPlaced.push({
-          x: currentX,
-          y: currentY,
-          w: item.w,
-          h: item.h
-        });
-
-        currentX += item.w + gap;
-        if (item.h > shelfHeight) shelfHeight = item.h;
+        placed.push({ x, y, spec });
+        x += spec.w + gap;
+        shelfH = Math.max(shelfH, spec.h);
       }
+      if (placed.length || pages.length === 0) pages.push(placed);
 
-      if (currentPlaced.length > 0 || pages.length === 0) {
-        pages.push(currentPlaced);
-      }
-
-      return { pages, total: items.length };
+      return { pages, total: items.length, skipped: Array.from(skipped) };
     }
 
-    // 5. Малювання сторінки на прев'ю
+    // ---------------------------------------------------------------------------
+    // 5. Прев'ю аркуша
+    // ---------------------------------------------------------------------------
+
     function updateLayout() {
-      const { pages, total } = calculateLayout();
-      const placedCount = pages.reduce((sum, p) => sum + p.length, 0);
-      placedStats.innerText = `Розміщено: ${placedCount} з ${total}`;
+      const { pages, total, skipped } = calculateLayout();
+      if (currentPage >= pages.length) currentPage = pages.length - 1;
 
-      const pageBadge = document.getElementById('pageBadge');
-      if (pages.length > 1) {
-        pageBadge.innerText = `Сторінок: ${pages.length}`;
-        pageBadge.classList.remove('hidden');
-      } else {
-        pageBadge.classList.add('hidden');
-      }
+      placedStats.textContent = `${total} фото`;
+      const pageBadge = $('pageBadge');
+      pageBadge.textContent = `Сторінок: ${pages.length}`;
+      pageBadge.classList.toggle('hidden', pages.length <= 1);
+      $('pageNav').classList.toggle('hidden', pages.length <= 1);
+      $('pageLabel').textContent = `${currentPage + 1} / ${pages.length}`;
 
-      const A4_W = 210;
-      const A4_H = 297;
-      const scale = 3.5;
+      const warn = $('layoutWarning');
+      warn.textContent = skipped.length
+        ? `Не вміщуються на А4 з поточними полями: ${skipped.join(', ')} мм.`
+        : '';
+      warn.classList.toggle('hidden', skipped.length === 0);
+
+      const scale = 4; // пікселів прев'ю на 1 мм
       previewCanvas.width = A4_W * scale;
       previewCanvas.height = A4_H * scale;
-
       const ctx = previewCanvas.getContext('2d');
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, previewCanvas.width, previewCanvas.height);
 
-      const firstPage = pages[0] || [];
+      // Межа полів друку
+      const margin = getMargin();
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(margin * scale, margin * scale, (A4_W - 2 * margin) * scale, (A4_H - 2 * margin) * scale);
+      ctx.setLineDash([]);
+
       const drawCutMarks = cutMarksCheck.checked;
+      (pages[currentPage] || []).forEach(({ x, y, spec }) => {
+        const px = x * scale, py = y * scale, pw = spec.w * scale, ph = spec.h * scale;
+        const res = getCroppedCanvas(spec);
 
-      firstPage.forEach(pos => {
-        const px = pos.x * scale;
-        const py = pos.y * scale;
-        const pw = pos.w * scale;
-        const ph = pos.h * scale;
-
-        const photoCanvas = getSmartCroppedCanvas(pos.w, pos.h);
-
-        if (photoCanvas) {
-          // Малюємо вже ідеально підготовлений неспотворений кадр
-          ctx.drawImage(photoCanvas, px, py, pw, ph);
+        if (res) {
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(res.canvas, px, py, pw, ph);
         } else {
           ctx.fillStyle = '#f1f5f9';
           ctx.fillRect(px, py, pw, ph);
           ctx.fillStyle = '#94a3b8';
-          ctx.font = `${9 * scale}px sans-serif`;
+          ctx.font = `${Math.min(9, spec.w / 4) * scale}px sans-serif`;
           ctx.textAlign = 'center';
-          ctx.fillText(`${pos.w}×${pos.h}`, px + pw / 2, py + ph / 2);
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${spec.w}×${spec.h}`, px + pw / 2, py + ph / 2);
         }
 
-        if (drawCutMarks) {
-          ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
+        if (drawCutMarks || !res) {
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.3)';
           ctx.lineWidth = 1;
-          ctx.strokeRect(px, py, pw, ph);
+          ctx.strokeRect(px + 0.5, py + 0.5, pw - 1, ph - 1);
         }
       });
     }
 
-    // 6. Генерація багатосторінкового якісного PDF (300 DPI)
+    $('prevPageBtn').addEventListener('click', () => {
+      if (currentPage > 0) { currentPage--; updateLayout(); }
+    });
+    $('nextPageBtn').addEventListener('click', () => {
+      currentPage++;
+      updateLayout(); // updateLayout сам обмежить номер сторінки
+    });
+
+    // ---------------------------------------------------------------------------
+    // 6. PDF (300 DPI, фізичні розміри в мм)
+    // ---------------------------------------------------------------------------
+
+    function showStatus(text, kind) {
+      const el = $('statusMsg');
+      el.textContent = text;
+      el.className = 'mt-2 text-xs ' + (kind === 'error' ? 'text-red-600' : 'text-emerald-700');
+      el.classList.toggle('hidden', !text);
+    }
+
     generatePdfBtn.addEventListener('click', () => {
       const { pages, total } = calculateLayout();
-      if (total === 0) {
-        alert('Будь ласка, вкажіть хоча б одну фотографію!');
+      if (!faceCropData) {
+        showStatus('Завантажте фото та натисніть «Зафіксувати позицію обличчя».', 'error');
         return;
       }
-      if (!faceCropData) {
-        alert('Завантажте фото та натисніть "Зафіксувати позицію обличчя".');
+      if (total === 0) {
+        showStatus('Вкажіть кількість хоча б для одного формату.', 'error');
+        return;
+      }
+      if (!window.jspdf) {
+        showStatus('Бібліотека jsPDF не завантажилася — перевірте підключення до інтернету.', 'error');
         return;
       }
 
       const { jsPDF } = window.jspdf;
-      const pdf = new jsPDF({
-        orientation: 'portrait',
-        unit: 'mm',
-        format: 'a4'
-      });
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+      pdf.setProperties({ title: 'Фото на документи — макет А4', creator: 'photoprint' });
 
       const drawCutMarks = cutMarksCheck.checked;
+      const jpegCache = new Map();
 
       pages.forEach((pageItems, pageIdx) => {
         if (pageIdx > 0) pdf.addPage('a4', 'portrait');
 
-        pageItems.forEach(pos => {
-          const photoCanvas = getSmartCroppedCanvas(pos.w, pos.h);
-          if (!photoCanvas) return;
-
-          const dataUrl = photoCanvas.toDataURL('image/jpeg', 0.96);
-          // Додаємо знімок у точних фізичних розмірах (мм)
-          pdf.addImage(dataUrl, 'JPEG', pos.x, pos.y, pos.w, pos.h, undefined, 'FAST');
+        pageItems.forEach(({ x, y, spec }) => {
+          const res = getCroppedCanvas(spec);
+          if (!res) return;
+          const key = `${spec.w}x${spec.h}`;
+          if (!jpegCache.has(key)) jpegCache.set(key, res.canvas.toDataURL('image/jpeg', 0.95));
+          // alias = key: однакові кадри зберігаються в PDF один раз, а не на кожне фото.
+          pdf.addImage(jpegCache.get(key), 'JPEG', x, y, spec.w, spec.h, key, 'NONE');
 
           if (drawCutMarks) {
             pdf.setDrawColor(180, 180, 180);
             pdf.setLineWidth(0.1);
-            pdf.rect(pos.x, pos.y, pos.w, pos.h);
+            pdf.rect(x, y, spec.w, spec.h);
           }
         });
       });
 
-      pdf.save('photos_A4_print.pdf');
+      const d = new Date();
+      const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      pdf.save(`photos_A4_${stamp}.pdf`);
+      showStatus(`PDF збережено: ${total} фото на ${pages.length} ${pages.length === 1 ? 'сторінці' : 'сторінках'}.`, 'ok');
     });
 
-    // Слухачі подій
-    document.querySelectorAll('.size-count').forEach(el => el.addEventListener('input', updateLayout));
+    // ---------------------------------------------------------------------------
+    // Слухачі
+    // ---------------------------------------------------------------------------
+
     gapInput.addEventListener('input', updateLayout);
     marginInput.addEventListener('input', updateLayout);
     cutMarksCheck.addEventListener('change', updateLayout);
